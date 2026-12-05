@@ -1,166 +1,82 @@
-# 🌙 Luna Bot
+# Luna
 
-> **Luna** est un bot Telegram de compagnon IA — une expérience de conversation intime et personnalisée, propulsée par LangChain & OpenAI, avec système de mémoire persistante, personnalités multiples et paiements Stripe intégrés.
+Agent conversationnel sur Telegram avec **mémoire sémantique** (pgvector), personnalités multiples, **boucle d'amélioration des prompts** à partir des conversations, abonnement Stripe et interface web de pilotage.
 
----
+Architecture en microservices FastAPI, orchestrée avec Docker Compose.
 
-## ✨ Fonctionnalités
+## Architecture
 
-- 💬 **Chat IA contextuel** — Conversations naturelles grâce à LangChain + OpenAI GPT
-- 🧠 **Mémoire persistante** — L'IA se souvient de toi entre les sessions (stockage PostgreSQL)
-- 🎭 **Personnalités multiples** — Plusieurs compagnons disponibles, chacun avec son propre caractère
-- 💎 **Abonnement Premium** — Intégration Stripe complète (checkout, webhooks, activation/désactivation)
-- 🔐 **Chiffrement end-to-end** — Les messages sont chiffrés côté bot avant envoi au serveur
-- 🚀 **Architecture modulaire** — Bot Telegram (Node.js) + API Python (FastAPI) découplés
-
----
-
-## 🏗️ Architecture
-
-```
-luna-bot/
-├── bot-server/          # Bot Telegram (Node.js / Telegraf)
-│   ├── index.js         # Logique principale du bot
-│   ├── crypto.js        # Chiffrement des messages
-│   └── api.js           # Client HTTP vers le serveur Python
-│
-└── server/              # API Backend (Python / FastAPI)
-    ├── main.py          # Endpoints REST (chat, paiements, mémoires)
-    ├── chain.py         # Pipeline LangChain (génération des réponses)
-    ├── memory.py        # Gestion de la mémoire utilisateur (PostgreSQL)
-    ├── personality.py   # Système d'états et de personnalité des compagnons
-    ├── companions.py    # Définition des compagnons disponibles
-    ├── payments.py      # Intégration Stripe
-    └── requirements.txt # Dépendances Python
+```mermaid
+flowchart LR
+    TG[Telegram] --> BOT[bot-service<br/>Node.js / Telegraf]
+    BOT --> CHAT[chat-service :8001<br/>LangChain + LLM]
+    CHAT --> MEM[memory-service :8002<br/>extraction + recherche vectorielle]
+    CHAT --> PERS[personality-service :8003<br/>états des companions]
+    BOT --> PAY[payment-service :8004<br/>Stripe]
+    WEB[web :3000<br/>React + Vite] --> CHAT
+    WEB --> MEM
+    WEB --> TRAIN[training-service :8005<br/>analyse et prompts versionnés]
+    MEM --> DB[(PostgreSQL + pgvector)]
+    PERS --> DB
+    PAY --> DB
+    TRAIN --> DB
+    CHAT --> DB
 ```
 
----
+| Service | Rôle |
+|---|---|
+| `bot-service` | Interface Telegram : choix du companion, messages, passage premium |
+| `chat-service` | Construit le contexte (mémoires, état du companion, 10 derniers messages) et appelle le LLM |
+| `memory-service` | Décide quoi retenir, déduplique, stocke les embeddings et retrouve les souvenirs pertinents |
+| `personality-service` | Humeur, niveau d'attachement et notes de relation par utilisateur et par companion |
+| `training-service` | Analyse les conversations et propose des versions améliorées des prompts système |
+| `payment-service` | Checkout Stripe, webhooks signés, statut premium |
+| `web` | Interface de pilotage : chat, mémoires, statistiques, entraînement des prompts |
 
-## 🛠️ Stack Technique
+## Mémoire sémantique
 
-| Composant       | Technologie                          |
-|-----------------|--------------------------------------|
-| Bot Telegram    | Node.js, Telegraf, node-telegram-bot-api |
-| API Backend     | Python, FastAPI, Uvicorn             |
-| IA / LLM        | OpenAI GPT, LangChain                |
-| Base de données | PostgreSQL (psycopg2)                |
-| Paiements       | Stripe (Checkout + Webhooks)         |
-| Chiffrement     | Crypto (AES, clés publiques/privées) |
+1. **Extraction** : chaque message passe par un LLM qui décide s'il contient une information à retenir, la classe (préférence, émotion, fait, objectif, relation) et lui donne une importance de 1 à 3.
+2. **Déduplication** : un souvenir n'est pas enregistré si un souvenir existant lui ressemble à plus de 92 % (similarité cosinus).
+3. **Stockage** : embeddings `text-embedding-3-small` (1536 dimensions) dans PostgreSQL avec pgvector, index `ivfflat`.
+4. **Rappel** : les souvenirs sont classés par `similarité × importance`, et seuls ceux au-dessus de 0,65 de similarité entrent dans le contexte.
 
----
+Le contexte reste court : seuls les souvenirs utiles à la question en cours sont injectés, pas tout l'historique.
 
-## ⚙️ Installation
+## Amélioration des prompts
 
-### Prérequis
+Le `training-service` échantillonne les conversations récentes d'un companion (5 minimum), demande au LLM une analyse (points forts, axes d'amélioration) et un nouveau prompt système. La proposition est **enregistrée comme nouvelle version, inactive**. Elle ne s'applique qu'après validation depuis l'interface web, et on peut revenir au prompt d'origine à tout moment.
 
-- Node.js ≥ 18
-- Python ≥ 3.10
-- PostgreSQL
-- Un compte [Stripe](https://stripe.com)
-- Une clé API [OpenAI](https://platform.openai.com)
-- Un bot Telegram (via [@BotFather](https://t.me/BotFather))
+## Stack
 
----
+- **Services** : Python, FastAPI, LangChain, OpenAI (`gpt-4o-mini`, `text-embedding-3-small`)
+- **Bot** : Node.js, Telegraf
+- **Données** : PostgreSQL 16 + pgvector
+- **Paiement** : Stripe Checkout, webhooks vérifiés par signature
+- **Web** : React 18, TypeScript, Vite, Tailwind
+- **Infra** : Docker Compose
 
-### 1. Cloner le repo
+## Lancer en local
 
 ```bash
-git clone https://github.com/LeM9700/luna-bot.git
-cd luna-bot
+cp .env.example .env    # renseigner OPENAI_API_KEY, TELEGRAM_TOKEN, ENCRYPTION_KEY, clés Stripe de test
+docker compose up --build
 ```
 
----
+- Interface web : http://localhost:3000
+- Documentation de chaque service : `http://localhost:800X/docs`
 
-### 2. Lancer le serveur Python (API)
+Générer une clé de chiffrement : `openssl rand -hex 32`. N'utilisez pas la valeur d'exemple de `.env.example`.
 
-```bash
-cd server
-pip install -r requirements.txt
-```
+## Limites connues
 
-Crée un fichier `.env` dans `server/` :
+Ce projet est un prototype. Avant toute mise en production :
 
-```env
-OPENAI_API_KEY=sk-...
-STRIPE_SECRET_KEY=sk_live_...
-STRIPE_WEBHOOK_SECRET=whsec_...
-DATABASE_URL=postgresql://user:password@localhost:5432/luna
-```
+- **Chiffrement non branché** : un module AES-256-GCM existe dans `bot-service/crypto.js`, mais les messages circulent et sont stockés en clair. Le chiffrement au repos de la table `conversations` reste à faire.
+- **Pas d'authentification entre services** : les ports 8001 à 8005 ne doivent pas être exposés publiquement en l'état.
+- **Historique de session en mémoire** dans `chat-service` : il est perdu au redémarrage et n'est pas partagé entre plusieurs instances.
+- **Pas encore de tests automatisés.**
+- Les dossiers `bot-server/` et `server/` contiennent la première version monolithique, conservée pour référence.
 
-Démarre le serveur :
+## Licence
 
-```bash
-uvicorn main:app --host 0.0.0.0 --port 8000 --reload
-```
-
----
-
-### 3. Lancer le bot Telegram (Node.js)
-
-```bash
-cd bot-server
-npm install
-```
-
-Crée un fichier `.env` dans `bot-server/` :
-
-```env
-BOT_TOKEN=123456789:AAF...
-API_URL=http://localhost:8000
-```
-
-Démarre le bot :
-
-```bash
-node index.js
-```
-
----
-
-## 📡 API Endpoints
-
-| Méthode | Endpoint                              | Description                            |
-|---------|---------------------------------------|----------------------------------------|
-| `POST`  | `/chat`                               | Envoie un message, reçoit une réponse IA |
-| `GET`   | `/memories/{user_id}`                 | Récupère le résumé mémoire d'un user   |
-| `GET`   | `/companion/state/{user_id}/{companion_id}` | État émotionnel du compagnon    |
-| `GET`   | `/user/{user_id}/premium`             | Vérifie le statut premium              |
-| `POST`  | `/payment/create-checkout`            | Génère un lien Stripe Checkout         |
-| `POST`  | `/webhook/stripe`                     | Reçoit les événements Stripe           |
-| `GET`   | `/health`                             | Health check                           |
-
----
-
-## 💳 Fonctionnement des Paiements
-
-1. L'utilisateur demande le premium depuis Telegram
-2. Le bot appelle `/payment/create-checkout` → reçoit une URL Stripe
-3. L'utilisateur paie via Stripe Checkout
-4. Stripe envoie un webhook → `/webhook/stripe`
-5. Le serveur active le premium en base de données
-6. En cas de résiliation → le webhook `customer.subscription.deleted` désactive le premium automatiquement
-
----
-
-## 🧠 Système de Mémoire
-
-Luna utilise un système de mémoire à deux niveaux :
-
-- **Historique de session** — Stocké en mémoire vive pendant la conversation
-- **Mémoire long terme** — Résumés persistants en PostgreSQL, récupérés à chaque nouvelle session pour donner du contexte à l'IA
-
----
-
-## 🔐 Chiffrement
-
-Les messages sont chiffrés côté bot (Node.js) avant d'être envoyés à l'API Python. Chaque utilisateur possède une paire de clés. Le serveur reçoit uniquement les messages déjà déchiffrés, garantissant que le transport est sécurisé.
-
----
-
-## 📄 Licence
-
-Ce projet est sous licence **ISC**.
-
----
-
-<p align="center">Made with 🌙 by <a href="https://github.com/LeM9700">LeM9700</a></p>
+ISC
