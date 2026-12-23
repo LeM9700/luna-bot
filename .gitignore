@@ -3,3 +3,6 @@ bot-server/.env
 node_modules/
 venv/
 __pycache__/
+dist/
+.pytest_cache/
+.coverage

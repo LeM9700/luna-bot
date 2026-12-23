@@ -1,0 +1,7 @@
+fastapi==0.168.4
+uvicorn[standard]==0.58.0
+psycopg2-binary==2.9.13
+python-dotenv==1.2.4
+langchain-openai==1.8.11
+langchain-core==1.9.6
+httpx==0.29.0
