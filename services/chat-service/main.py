@@ -8,12 +8,15 @@ from langchain_openai import ChatOpenAI
 from langchain_core.messages import HumanMessage, AIMessage, SystemMessage
 from dotenv import load_dotenv
 
+from service_auth import make_service_token_middleware
+
 load_dotenv()
 
 app = FastAPI(title="Chat Service")
+app.middleware("http")(make_service_token_middleware())
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=[o for o in os.getenv("ALLOWED_ORIGINS", "").split(",") if o],
     allow_methods=["*"],
     allow_headers=["*"],
 )

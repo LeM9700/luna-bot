@@ -5,6 +5,13 @@ const { encrypt, generateKeyPair } = require('./crypto');
 
 const bot = new Telegraf(process.env.TELEGRAM_TOKEN);
 
+// Service token identifying this process to the internal microservices.
+const SERVICE_TOKEN = process.env.SERVICE_TOKEN;
+if (!SERVICE_TOKEN) {
+    throw new Error('SERVICE_TOKEN is required to call the internal services');
+}
+axios.defaults.headers.common['X-Service-Token'] = SERVICE_TOKEN;
+
 // URLs des microservices
 const CHAT_URL    = process.env.CHAT_SERVICE_URL    || 'http://localhost:8001';
 const MEMORY_URL  = process.env.MEMORY_SERVICE_URL  || 'http://localhost:8002';

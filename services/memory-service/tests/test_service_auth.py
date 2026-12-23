@@ -1,0 +1,27 @@
+"""Verify the service-token middleware: /health is open, everything
+else requires a valid X-Service-Token header.
+"""
+import os
+
+os.environ["TRUSTED_SERVICE_TOKENS"] = "test-bot-token,test-web-token"
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+import main  # noqa: E402
+
+client = TestClient(main.app, raise_server_exceptions=False)
+
+
+def test_health_does_not_require_a_token():
+    resp = client.get("/health")
+    assert resp.status_code == 200
+
+
+def test_protected_route_rejects_missing_token():
+    resp = client.get("/memories/some-user")
+    assert resp.status_code == 401
+
+
+def test_protected_route_accepts_trusted_token():
+    resp = client.get("/memories/some-user", headers={"X-Service-Token": "test-bot-token"})
+    assert resp.status_code != 401

@@ -8,29 +8,35 @@ server {
         try_files $uri $uri/ /index.html;
     }
 
-    # Proxy vers les microservices
+    # Proxy vers les microservices — le jeton de service identifie ce
+    # conteneur web comme appelant de confiance auprès des microservices.
     location /api/chat/ {
         proxy_pass http://chat-service:8001/;
         proxy_set_header Host $host;
+        proxy_set_header X-Service-Token "${WEB_SERVICE_TOKEN}";
     }
 
     location /api/memory/ {
         proxy_pass http://memory-service:8002/;
         proxy_set_header Host $host;
+        proxy_set_header X-Service-Token "${WEB_SERVICE_TOKEN}";
     }
 
     location /api/persona/ {
         proxy_pass http://personality-service:8003/;
         proxy_set_header Host $host;
+        proxy_set_header X-Service-Token "${WEB_SERVICE_TOKEN}";
     }
 
     location /api/payment/ {
         proxy_pass http://payment-service:8004/;
         proxy_set_header Host $host;
+        proxy_set_header X-Service-Token "${WEB_SERVICE_TOKEN}";
     }
 
     location /api/training/ {
         proxy_pass http://training-service:8005/;
         proxy_set_header Host $host;
+        proxy_set_header X-Service-Token "${WEB_SERVICE_TOKEN}";
     }
 }
