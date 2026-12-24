@@ -7,13 +7,16 @@ import psycopg2
 from openai import OpenAI
 from dotenv import load_dotenv
 
+from service_auth import make_service_token_middleware
+
 load_dotenv()
 oai = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
 
 app = FastAPI(title="Memory Service")
+app.middleware("http")(make_service_token_middleware())
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=[o for o in os.getenv("ALLOWED_ORIGINS", "").split(",") if o],
     allow_methods=["*"],
     allow_headers=["*"],
 )

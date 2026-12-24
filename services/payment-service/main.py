@@ -8,13 +8,23 @@ import psycopg2
 from dotenv import load_dotenv
 from datetime import datetime, timedelta, timezone
 
+from service_auth import make_service_token_middleware
+
 load_dotenv()
 stripe.api_key = os.getenv("STRIPE_SECRET_KEY")
 
 app = FastAPI(title="Payment Service")
+# /webhook is called directly by Stripe (authenticated via its own
+# signature, see stripe_webhook below); /success and /cancel are
+# browser redirect targets after checkout, not internal calls.
+app.middleware("http")(
+    make_service_token_middleware(
+        exempt_paths=frozenset({"/health", "/webhook", "/success", "/cancel"})
+    )
+)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=[o for o in os.getenv("ALLOWED_ORIGINS", "").split(",") if o],
     allow_methods=["*"],
     allow_headers=["*"],
 )
