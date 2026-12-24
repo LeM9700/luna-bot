@@ -3,6 +3,13 @@ server {
     root /usr/share/nginx/html;
     index index.html;
 
+    # Admin login in front of everything served by this proxy (static
+    # pages and the /api/ microservice proxy below). The .htpasswd file
+    # is generated at container startup from ADMIN_USERNAME/ADMIN_PASSWORD
+    # by /docker-entrypoint.d/10-generate-htpasswd.sh.
+    auth_basic           "Luna admin";
+    auth_basic_user_file /etc/nginx/.htpasswd;
+
     # SPA fallback
     location / {
         try_files $uri $uri/ /index.html;
@@ -32,6 +39,30 @@ server {
         proxy_pass http://payment-service:8004/;
         proxy_set_header Host $host;
         proxy_set_header X-Service-Token "${WEB_SERVICE_TOKEN}";
+    }
+
+    # Stripe calls this directly; it is authenticated by its own request
+    # signature, not by the admin login or the service token.
+    location = /api/payment/webhook {
+        auth_basic off;
+        proxy_pass http://payment-service:8004/webhook;
+        proxy_set_header Host $host;
+    }
+
+    # The user's browser is redirected here after Stripe checkout, before
+    # it has any chance to authenticate against this admin login.
+    # payment-service itself already exempts these two paths from the
+    # service-token check.
+    location = /api/payment/success {
+        auth_basic off;
+        proxy_pass http://payment-service:8004/success;
+        proxy_set_header Host $host;
+    }
+
+    location = /api/payment/cancel {
+        auth_basic off;
+        proxy_pass http://payment-service:8004/cancel;
+        proxy_set_header Host $host;
     }
 
     location /api/training/ {

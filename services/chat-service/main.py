@@ -23,7 +23,20 @@ app.add_middleware(
 
 MEMORY_SERVICE_URL = os.getenv("MEMORY_SERVICE_URL", "http://localhost:8002")
 PERSONALITY_SERVICE_URL = os.getenv("PERSONALITY_SERVICE_URL", "http://localhost:8003")
+
+
+def _assert_chat_service_token_configured(token: str) -> None:
+    """Fail fast if chat-service has no token to authenticate itself
+    to memory-service/personality-service with."""
+    if not token:
+        raise RuntimeError(
+            "CHAT_SERVICE_TOKEN must be set; chat-service cannot "
+            "authenticate to memory-service/personality-service without it."
+        )
+
+
 CHAT_SERVICE_TOKEN = os.getenv("CHAT_SERVICE_TOKEN", "")
+_assert_chat_service_token_configured(CHAT_SERVICE_TOKEN)
 INTERNAL_HEADERS = {"X-Service-Token": CHAT_SERVICE_TOKEN}
 
 llm = ChatOpenAI(

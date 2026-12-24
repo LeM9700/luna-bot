@@ -12,15 +12,15 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql
-    ports:
-      - "5432:5432"
+    # No host port: only containers on the internal compose network
+    # can reach Postgres (via the "postgres" service name).
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U luna"]
       interval: 5s
       timeout: 5s
       retries: 10
 
-  # ── Memory Service (port 8002) ─────────────────────────────────────────
+  # ── Memory Service ──────────────────────────────────────────────────────
   memory-service:
     build:
       context: ./services/memory-service
@@ -30,14 +30,13 @@ services:
       OPENAI_API_KEY:  ${OPENAI_API_KEY}
       TRUSTED_SERVICE_TOKENS: ${BOT_SERVICE_TOKEN},${WEB_SERVICE_TOKEN},${CHAT_SERVICE_TOKEN}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS}
-    ports:
-      - "8002:8002"
+    # No host port: reachable only from other containers on this network.
     depends_on:
       postgres:
         condition: service_healthy
     restart: unless-stopped
 
-  # ── Personality Service (port 8003) ────────────────────────────────────
+  # ── Personality Service ─────────────────────────────────────────────────
   personality-service:
     build:
       context: ./services/personality-service
@@ -47,14 +46,13 @@ services:
       OPENAI_API_KEY:  ${OPENAI_API_KEY}
       TRUSTED_SERVICE_TOKENS: ${BOT_SERVICE_TOKEN},${WEB_SERVICE_TOKEN},${CHAT_SERVICE_TOKEN}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS}
-    ports:
-      - "8003:8003"
+    # No host port: reachable only from other containers on this network.
     depends_on:
       postgres:
         condition: service_healthy
     restart: unless-stopped
 
-  # ── Chat Service (port 8001) ───────────────────────────────────────────
+  # ── Chat Service ─────────────────────────────────────────────────────────
   chat-service:
     build:
       context: ./services/chat-service
@@ -67,14 +65,13 @@ services:
       TRUSTED_SERVICE_TOKENS: ${BOT_SERVICE_TOKEN},${WEB_SERVICE_TOKEN}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS}
       CHAT_SERVICE_TOKEN: ${CHAT_SERVICE_TOKEN}
-    ports:
-      - "8001:8001"
+    # No host port: reachable only from other containers on this network.
     depends_on:
       - memory-service
       - personality-service
     restart: unless-stopped
 
-  # ── Payment Service (port 8004) ────────────────────────────────────────
+  # ── Payment Service ──────────────────────────────────────────────────────
   payment-service:
     build:
       context: ./services/payment-service
@@ -87,14 +84,14 @@ services:
       APP_URL:               ${APP_URL}
       TRUSTED_SERVICE_TOKENS: ${BOT_SERVICE_TOKEN},${WEB_SERVICE_TOKEN}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS}
-    ports:
-      - "8004:8004"
+    # No host port: Stripe reaches this service through APP_URL via the
+    # reverse proxy, not a port published on the host.
     depends_on:
       postgres:
         condition: service_healthy
     restart: unless-stopped
 
-  # ── Training Service (port 8005) ───────────────────────────────────────
+  # ── Training Service ─────────────────────────────────────────────────────
   training-service:
     build:
       context: ./services/training-service
@@ -104,8 +101,7 @@ services:
       OPENAI_API_KEY: ${OPENAI_API_KEY}
       TRUSTED_SERVICE_TOKENS: ${BOT_SERVICE_TOKEN},${WEB_SERVICE_TOKEN}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS}
-    ports:
-      - "8005:8005"
+    # No host port: reachable only from other containers on this network.
     depends_on:
       postgres:
         condition: service_healthy
@@ -138,6 +134,8 @@ services:
       dockerfile: Dockerfile
     environment:
       WEB_SERVICE_TOKEN: ${WEB_SERVICE_TOKEN}
+      ADMIN_USERNAME:    ${ADMIN_USERNAME}
+      ADMIN_PASSWORD:    ${ADMIN_PASSWORD}
     ports:
       - "3000:80"
     depends_on:
