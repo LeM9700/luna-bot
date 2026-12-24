@@ -41,6 +41,30 @@ server {
         proxy_set_header X-Service-Token "${WEB_SERVICE_TOKEN}";
     }
 
+    # Stripe calls this directly; it is authenticated by its own request
+    # signature, not by the admin login or the service token.
+    location = /api/payment/webhook {
+        auth_basic off;
+        proxy_pass http://payment-service:8004/webhook;
+        proxy_set_header Host $host;
+    }
+
+    # The user's browser is redirected here after Stripe checkout, before
+    # it has any chance to authenticate against this admin login.
+    # payment-service itself already exempts these two paths from the
+    # service-token check.
+    location = /api/payment/success {
+        auth_basic off;
+        proxy_pass http://payment-service:8004/success;
+        proxy_set_header Host $host;
+    }
+
+    location = /api/payment/cancel {
+        auth_basic off;
+        proxy_pass http://payment-service:8004/cancel;
+        proxy_set_header Host $host;
+    }
+
     location /api/training/ {
         proxy_pass http://training-service:8005/;
         proxy_set_header Host $host;

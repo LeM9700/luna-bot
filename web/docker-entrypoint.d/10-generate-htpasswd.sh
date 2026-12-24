@@ -11,6 +11,7 @@ set -eu
 
 HTPASSWD_FILE=/etc/nginx/.htpasswd
 
-printf '%s:%s\n' "$ADMIN_USERNAME" "$(openssl passwd -apr1 "$ADMIN_PASSWORD")" > "$HTPASSWD_FILE"
+HASH=$(printf '%s' "$ADMIN_PASSWORD" | openssl passwd -apr1 -stdin)
+printf '%s:%s\n' "$ADMIN_USERNAME" "$HASH" > "$HTPASSWD_FILE"
 chown root:nginx "$HTPASSWD_FILE"
 chmod 0640 "$HTPASSWD_FILE"

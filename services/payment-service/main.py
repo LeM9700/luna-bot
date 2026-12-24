@@ -65,8 +65,8 @@ def create_checkout_session(user_id: str, username: str) -> str:
         payment_method_types=["card"],
         line_items=[{"price": os.getenv("STRIPE_PRICE_ID"), "quantity": 1}],
         mode="subscription",
-        success_url=f"{os.getenv('APP_URL')}/payment/success?session_id={{CHECKOUT_SESSION_ID}}",
-        cancel_url=f"{os.getenv('APP_URL')}/payment/cancel",
+        success_url=f"{os.getenv('APP_URL')}/api/payment/success?session_id={{CHECKOUT_SESSION_ID}}",
+        cancel_url=f"{os.getenv('APP_URL')}/api/payment/cancel",
         metadata={"telegram_id": user_id}
     )
     return session.url
