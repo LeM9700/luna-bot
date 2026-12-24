@@ -3,6 +3,7 @@ import os
 import sys
 
 os.environ.setdefault("TRUSTED_SERVICE_TOKENS", "test-bot-token,test-web-token,test-chat-token")
+os.environ.setdefault("CHAT_SERVICE_TOKEN", "test-chat-token")
 
 os.environ.setdefault("DATABASE_URL", "postgresql://test:test@localhost:5432/test")
 os.environ.setdefault("OPENAI_API_KEY", "sk-test-not-a-real-key")
