@@ -23,6 +23,8 @@ app.add_middleware(
 
 MEMORY_SERVICE_URL = os.getenv("MEMORY_SERVICE_URL", "http://localhost:8002")
 PERSONALITY_SERVICE_URL = os.getenv("PERSONALITY_SERVICE_URL", "http://localhost:8003")
+CHAT_SERVICE_TOKEN = os.getenv("CHAT_SERVICE_TOKEN", "")
+INTERNAL_HEADERS = {"X-Service-Token": CHAT_SERVICE_TOKEN}
 
 llm = ChatOpenAI(
     model="gpt-4o-mini",
@@ -70,7 +72,7 @@ class ChatResponse(BaseModel):
 
 @app.post("/chat", response_model=ChatResponse)
 async def handle_chat(req: ChatRequest):
-    async with httpx.AsyncClient(timeout=30.0) as client:
+    async with httpx.AsyncClient(timeout=30.0, headers=INTERNAL_HEADERS) as client:
         # 1. Assurer que l'utilisateur existe
         await client.post(f"{MEMORY_SERVICE_URL}/users/ensure", json={
             "user_id": req.user_id,
@@ -129,7 +131,7 @@ async def handle_chat(req: ChatRequest):
     save_conversation(req.user_id, req.companion_id, req.message, reply)
 
     # 10. Sauvegarder mémoire + mettre à jour l'état (fire & forget)
-    async with httpx.AsyncClient(timeout=15.0) as client:
+    async with httpx.AsyncClient(timeout=15.0, headers=INTERNAL_HEADERS) as client:
         try:
             await client.post(f"{MEMORY_SERVICE_URL}/memories/save", json={
                 "user_id": req.user_id,
