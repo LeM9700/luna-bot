@@ -70,4 +70,34 @@ server {
         proxy_set_header Host $host;
         proxy_set_header X-Service-Token "${WEB_SERVICE_TOKEN}";
     }
+
+    # /analyze, /apply and /reset are destructive admin actions, not
+    # just any trusted-caller call: send the distinct admin token, and
+    # forward the basic-auth login's username so training-service can
+    # log who did what. Still behind the admin login above (not
+    # auth_basic off) — this is an extra layer on top of it, not a
+    # replacement for it.
+    location /api/training/analyze/ {
+        proxy_pass http://training-service:8005/analyze/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Service-Token "${WEB_SERVICE_TOKEN}";
+        proxy_set_header X-Admin-Token "${ADMIN_SERVICE_TOKEN}";
+        proxy_set_header X-Admin-User $remote_user;
+    }
+
+    location /api/training/apply/ {
+        proxy_pass http://training-service:8005/apply/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Service-Token "${WEB_SERVICE_TOKEN}";
+        proxy_set_header X-Admin-Token "${ADMIN_SERVICE_TOKEN}";
+        proxy_set_header X-Admin-User $remote_user;
+    }
+
+    location /api/training/reset/ {
+        proxy_pass http://training-service:8005/reset/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Service-Token "${WEB_SERVICE_TOKEN}";
+        proxy_set_header X-Admin-Token "${ADMIN_SERVICE_TOKEN}";
+        proxy_set_header X-Admin-User $remote_user;
+    }
 }
